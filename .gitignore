@@ -17,6 +17,14 @@ id_ed25519*
 *secret*
 .netrc
 
+# Review reports + captured camera samples / live-test images — NEVER commit
+tests/review-artifacts/
+tests/parity-report.html
+parity-report*.html
+*.png
+*.jpg
+*.jpeg
+
 # Editor / OS
 .vscode/
 .idea/

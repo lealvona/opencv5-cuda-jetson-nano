@@ -1,0 +1,25 @@
+# Build output / sources pulled at build time
+opencv5-build/
+build/
+*.so
+*.o
+*.log
+
+# Secrets / private — never commit
+.env
+*.env
+!*.env.template
+*.key
+*.pem
+id_rsa*
+id_ed25519*
+*credential*
+*secret*
+.netrc
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

@@ -1,0 +1,175 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jetson Nano · Live Vision</title>
+<style>
+:root{--bg:#0e141a;--panel:#151d25;--panel2:#1b2530;--line:rgba(255,255,255,.10);
+ --ink:#e2e9e6;--muted:#8b9a97;--faint:#5f6f6c;--accent:#ff7a33;--cpu:#c9923f;--gpu:#3fb9cd;
+ --good:#5cc07e;--bad:#e06a5a;--shadow:0 18px 40px rgba(0,0,0,.5);}
+@media(prefers-color-scheme:light){:root{--bg:#f3f5f2;--panel:#fff;--panel2:#f6f8f5;
+ --line:rgba(20,30,25,.12);--ink:#16201c;--muted:#5a6863;--faint:#889691;--shadow:0 18px 40px rgba(20,30,25,.12);}}
+:root[data-theme=light]{--bg:#f3f5f2;--panel:#fff;--panel2:#f6f8f5;--line:rgba(20,30,25,.12);
+ --ink:#16201c;--muted:#5a6863;--faint:#889691;--shadow:0 18px 40px rgba(20,30,25,.12);}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
+ font:400 15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.mono{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-variant-numeric:tabular-nums}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 20px 60px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;margin-bottom:20px}
+h1{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:0}
+h1 span{color:var(--accent)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font-family:ui-monospace,Consolas,monospace;font-size:11px;padding:4px 10px;border-radius:999px;
+ border:1px solid var(--line);color:var(--muted);display:flex;align-items:center;gap:6px}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--good)}
+.chip.warn .dot{background:var(--bad)}
+.stage{background:#000;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);position:relative;aspect-ratio:16/9}
+.stage img{width:100%;height:100%;object-fit:contain;display:block}
+.badge{position:absolute;top:12px;left:12px;font-family:ui-monospace,Consolas,monospace;font-size:12px;
+ padding:6px 12px;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;display:flex;gap:10px;align-items:center}
+.badge b{font-weight:700}
+.badge .dev{padding:2px 8px;border-radius:5px;font-size:11px;font-weight:700}
+.dev.cpu{background:var(--cpu);color:#1a1206}.dev.gpu{background:var(--gpu);color:#04191d}
+.controls{display:grid;grid-template-columns:1fr;gap:16px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h2{font-family:ui-monospace,Consolas,monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+ color:var(--faint);margin:0 0 12px;font-weight:600}
+.ops{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--ink);
+ padding:8px 14px;border-radius:9px;transition:.12s}
+button:hover{border-color:var(--accent)}
+button.on{background:var(--accent);color:#1a0f06;border-color:var(--accent);font-weight:700}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.toggle{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.toggle button{border:0;border-radius:0;padding:8px 18px}
+.toggle button.on.cpu{background:var(--cpu);color:#1a1206}
+.toggle button.on.gpu{background:var(--gpu);color:#04191d}
+.row{display:flex;flex-wrap:wrap;gap:20px;align-items:center}
+.bars{display:grid;gap:10px;margin-top:6px}
+.bar{display:grid;grid-template-columns:52px 1fr 78px;align-items:center;gap:10px}
+.bar .lab{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--muted)}
+.bar .track{height:22px;background:var(--panel2);border-radius:6px;overflow:hidden}
+.bar .fill{height:100%;border-radius:6px;transition:width .4s ease}
+.bar.cpu .fill{background:var(--cpu)}.bar.gpu .fill{background:var(--gpu)}
+.bar .val{font-family:ui-monospace,Consolas,monospace;font-size:13px;text-align:right}
+.verdict{margin-top:12px;font-size:13px;color:var(--muted)}
+.verdict b{color:var(--ink)}
+.preds{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.preds li{display:grid;grid-template-columns:1fr auto;gap:10px;font-size:14px;align-items:center}
+.preds li:first-child .l{color:var(--gpu);font-weight:700}
+.preds .p{font-family:ui-monospace,Consolas,monospace;color:var(--muted)}
+.hint{font-size:12.5px;color:var(--faint);margin-top:14px;line-height:1.6}
+.hint b{color:var(--muted)}
+@media(min-width:760px){.controls{grid-template-columns:1fr 1fr}.controls .full{grid-column:1/-1}}
+</style></head>
+<body><div class="wrap">
+  <header>
+    <h1>Jetson Nano · <span>Live Vision</span></h1>
+    <div class="chips">
+      <div class="chip" id="c-cam"><span class="dot"></span>camera</div>
+      <div class="chip" id="c-gpu"><span class="dot"></span>GPU</div>
+      <div class="chip" id="c-mem"><span class="dot"></span><span class="mono" id="mem">— MB</span></div>
+    </div>
+  </header>
+
+  <div class="stage">
+    <img id="view" alt="live processed frame">
+    <div class="badge"><span>op&nbsp;<b id="b-op">grayscale</b></span><span class="dev gpu" id="b-dev">GPU</span><span class="mono"><b id="b-ms">—</b> ms</span></div>
+  </div>
+
+  <div class="controls">
+    <div class="card full">
+      <h2>Pipeline</h2>
+      <div class="row">
+        <div class="ops" id="ops"></div>
+        <div class="toggle" id="dev">
+          <button data-dev="cpu" class="cpu">CPU</button>
+          <button data-dev="gpu" class="gpu on">GPU</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>CPU vs GPU — same op, this frame</h2>
+      <div class="bars">
+        <div class="bar cpu"><span class="lab">CPU</span><span class="track"><span class="fill" id="f-cpu" style="width:0"></span></span><span class="val" id="v-cpu">—</span></div>
+        <div class="bar gpu"><span class="lab">GPU</span><span class="track"><span class="fill" id="f-gpu" style="width:0"></span></span><span class="val" id="v-gpu">—</span></div>
+      </div>
+      <div class="verdict" id="verdict">Pick an op and press Compare.</div>
+      <button id="btn-cmp" style="margin-top:12px">Compare</button>
+    </div>
+
+    <div class="card">
+      <h2>GPU DNN — TensorRT inference</h2>
+      <ul class="preds" id="preds"><li><span class="l">press Classify</span></li></ul>
+      <button id="btn-inf" style="margin-top:12px">Classify frame</button>
+      <div class="mono" id="inf-ms" style="color:var(--muted);font-size:12px;margin-top:8px"></div>
+    </div>
+
+    <div class="card full">
+      <p class="hint"><b>Safe by construction.</b> Everything is processed at a fixed 640×360, the server is rate-limited and caps concurrent GPU work to one operation at a time (shared with the DNN worker), and a memory governor falls back to CPU-only when RAM runs low. There is no knob in this UI — or setting in the API — that can pile enough work on the board to crash it.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+let OP="grayscale", DEV="gpu", busy=false;
+
+function paintDev(){ const b=$("#b-dev"); b.textContent=DEV.toUpperCase(); b.className="dev "+DEV; }
+
+fetch("/api/ops").then(r=>r.json()).then(d=>{
+  const box=$("#ops");
+  d.ops.forEach(op=>{ const b=document.createElement("button"); b.textContent=op; b.dataset.op=op;
+    if(op===OP)b.classList.add("on"); b.onclick=()=>{OP=op;[...box.children].forEach(c=>c.classList.toggle("on",c.dataset.op===op));$("#b-op").textContent=op;}; box.appendChild(b); });
+});
+$("#dev").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+  DEV=b.dataset.dev; $("#dev").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.dev===DEV)); paintDev();
+});
+
+// live processed loop — modest rate, well under the server's cap
+async function tick(){
+  if(!busy){ busy=true;
+    try{
+      const r=await fetch("/api/process?op="+OP+"&device="+DEV,{cache:"no-store"});
+      if(r.ok){ const ms=r.headers.get("X-Elapsed-Ms"); $("#b-ms").textContent=(+ms).toFixed(1);
+        const blob=await r.blob(); const u=URL.createObjectURL(blob); const img=$("#view");
+        const old=img.src; img.src=u; if(old.startsWith("blob:"))URL.revokeObjectURL(old); }
+    }catch(e){} busy=false;
+  }
+  setTimeout(tick, 320);   // ~3 fps request rate
+}
+tick();
+
+async function poll(){
+  try{ const s=await(await fetch("/api/stats")).json();
+    $("#mem").textContent=s.mem_mb+" MB";
+    $("#c-mem").classList.toggle("warn", s.mem_mb<400);
+    $("#c-gpu").classList.toggle("warn", !s.gpu_ok);
+    $("#c-cam").classList.toggle("warn", !s.have_camera);
+  }catch(e){}
+  setTimeout(poll, 2000);
+}
+poll();
+
+$("#btn-cmp").onclick=async()=>{
+  $("#verdict").textContent="Running…";
+  try{ const d=await(await fetch("/api/compare?op="+OP)).json();
+    const mx=Math.max(d.cpu_ms||0,d.gpu_ms||0)||1;
+    $("#f-cpu").style.width=(100*(d.cpu_ms||0)/mx)+"%"; $("#v-cpu").textContent=(d.cpu_ms||0).toFixed(1)+" ms";
+    $("#f-gpu").style.width=(100*(d.gpu_ms||0)/mx)+"%"; $("#v-gpu").textContent=d.gpu_ms?d.gpu_ms.toFixed(1)+" ms":"—";
+    if(d.speedup) $("#verdict").innerHTML= d.speedup>=1
+      ? "GPU is <b>"+d.speedup.toFixed(2)+"×</b> faster for <b>"+d.op+"</b>."
+      : "CPU wins here (<b>"+(1/d.speedup).toFixed(2)+"×</b>) — the Nano's small GPU doesn't beat 4 cores on a single 640×360 <b>"+d.op+"</b>. The GPU's real win is DNN inference. →";
+  }catch(e){ $("#verdict").textContent="busy — try again"; }
+};
+
+$("#btn-inf").onclick=async()=>{
+  $("#preds").innerHTML="<li><span class='l'>inferring…</span></li>";
+  try{ const d=await(await fetch("/api/infer")).json();
+    if(d.top5){ $("#preds").innerHTML=d.top5.map(t=>"<li><span class='l'>"+t.label+"</span><span class='p'>"+t.score.toFixed(3)+"</span></li>").join("");
+      $("#inf-ms").textContent="TensorRT · "+d.gpu_ms+" ms · "+d.fps+" fps"; }
+    else $("#preds").innerHTML="<li><span class='l'>"+(d.error||"no result")+"</span></li>";
+  }catch(e){ $("#preds").innerHTML="<li><span class='l'>DNN worker unavailable</span></li>"; }
+};
+paintDev();
+</script>
+</body></html>

@@ -1,0 +1,19 @@
+[Unit]
+Description=Jetson live vision server (LAN :8800)
+After=network-online.target jetson-dnn-worker.service
+Wants=network-online.target jetson-dnn-worker.service
+
+[Service]
+User=__USER__
+WorkingDirectory=__SRV__
+Environment=LD_LIBRARY_PATH=/usr/local/lib
+Environment=FRAME_URL=http://127.0.0.1:8767/stream/color.mjpg
+Environment=DNN_WORKER=http://127.0.0.1:8781
+Environment=HOST=0.0.0.0
+Environment=PORT=8800
+ExecStart=__CVPY__ __SRV__/live_server.py
+Restart=on-failure
+RestartSec=6
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Jetson vision perf + power-sensor/fan/clock access (max clocks, INA3221 a+r, fan/GPU a+w)
+After=nvpmodel.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/jetson-vision-guard.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

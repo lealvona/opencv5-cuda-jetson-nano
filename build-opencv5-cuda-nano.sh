@@ -25,12 +25,21 @@ JOBS="${JOBS:-2}"                            # KEEP LOW. A 4GB Nano OOM-freezes 
 SRC_DIR="${SRC_DIR:-$HOME/opencv5-build}"    # where sources + build tree live
 SWAP_GB="${SWAP_GB:-8}"                       # temp swap; the Nano cannot build OpenCV without it
 SWAP_FILE="${SWAP_FILE:-/var/opencv5.swap}"
+SKIP_SWAP="${SKIP_SWAP:-0}"                    # 1 = don't create swap (big-RAM cross-build host / container)
 BUILD_PYTHON="${BUILD_PYTHON:-1}"            # 1 = build cv2 bindings for $PYTHON_BIN
 PYTHON_BIN="${PYTHON_BIN:-$(command -v python3 || true)}"  # interpreter to bind cv2 into
 # Modules: image-processing + the cv::cuda GPU set. The OpenCV 5 native DNN
 # engine has no GPU backend on the Nano (CUDA 10.2 blocks the ONNX-Runtime EP),
 # so DNN is intentionally omitted here; add it if you only want CPU DNN.
+# NOTE: this list does NOT include `videoio` — the lean default has no
+# cv2.VideoCapture (feed frames in yourself / over HTTP). See WITH_VIDEOIO below.
 BUILD_LIST="${BUILD_LIST:-core,imgproc,imgcodecs,calib3d,features2d,video,python3,cudev,cudaarithm,cudaimgproc,cudafilters,cudawarping}"
+
+# Optional, secondary: also build the `videoio` module so cv2.VideoCapture /
+# cv2.VideoWriter work (V4L2 cameras, HDMI/USB capture, files, FFmpeg, GStreamer
+# incl. the Jetson NVENC/NVDEC elements). OFF by default to keep the build lean;
+# set WITH_VIDEOIO=1 to opt in. Everything else about the build is unchanged.
+WITH_VIDEOIO="${WITH_VIDEOIO:-0}"
 
 log() { printf '\n\033[1;36m[opencv5-nano] %s\033[0m\n' "$*"; }
 
@@ -41,13 +50,15 @@ export CUDACXX="/usr/local/cuda/bin/nvcc"
 log "CUDA: $(nvcc --version | grep -oE 'release [0-9.]+')  |  GPU arch: sm_${CUDA_ARCH//./}"
 
 # ---- 1. swap (or the build OOM-freezes the board) --------------------------
-if ! swapon --show 2>/dev/null | grep -q "$SWAP_FILE"; then
+if [ "$SKIP_SWAP" = "1" ]; then
+  log "SKIP_SWAP=1 — not creating swap (assumes plenty of RAM; e.g. a cross-build host/container)"
+elif ! swapon --show 2>/dev/null | grep -q "$SWAP_FILE"; then
   log "Creating ${SWAP_GB}G swap at $SWAP_FILE (temporary; remove when done)"
   sudo fallocate -l "${SWAP_GB}G" "$SWAP_FILE" 2>/dev/null \
     || sudo dd if=/dev/zero of="$SWAP_FILE" bs=1M count=$((SWAP_GB*1024)) status=none
   sudo chmod 600 "$SWAP_FILE"; sudo mkswap "$SWAP_FILE" >/dev/null; sudo swapon "$SWAP_FILE"
 fi
-free -h | awk '/Swap:/{print "  swap total: "$2}'
+free -h 2>/dev/null | awk '/Swap:/{print "  swap total: "$2}' || true
 
 # ---- 2. build deps + a modern CMake (Nano ships 3.10; OpenCV 5 needs >=3.13)-
 log "Installing build dependencies"
@@ -55,6 +66,12 @@ sudo apt-get update -q
 sudo apt-get install -y -q build-essential git pkg-config python3-pip \
   libgtk-3-dev libavcodec-dev libavformat-dev libswscale-dev libv4l-dev \
   libjpeg-dev libpng-dev libtiff-dev gfortran libatlas-base-dev
+# videoio's GStreamer backend needs the GStreamer dev headers (V4L2 + FFmpeg
+# headers are already installed above). Only pulled in when opting into videoio.
+if [ "$WITH_VIDEOIO" = "1" ]; then
+  log "WITH_VIDEOIO=1 -> installing GStreamer dev headers for the videoio backend"
+  sudo apt-get install -y -q libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev || true
+fi
 
 CMAKE="$(command -v cmake || true)"
 if ! "$CMAKE" --version 2>/dev/null | head -1 | grep -qE '3\.(1[3-9]|[2-9][0-9])|[4-9]\.'; then
@@ -96,6 +113,16 @@ if [ "$BUILD_PYTHON" = "1" ] && [ -n "$PYTHON_BIN" ]; then
   log "cv2 bindings -> $("$PYTHON_BIN" --version 2>&1)  (site: $PY_SITE)"
 fi
 
+# ---- 4b. optional videoio (cv2.VideoCapture) -------------------------------
+if [ "$WITH_VIDEOIO" = "1" ]; then
+  case ",$BUILD_LIST," in *,videoio,*) : ;; *) BUILD_LIST="$BUILD_LIST,videoio" ;; esac
+  VIDEOIO_ARGS=( -DWITH_V4L=ON -DWITH_LIBV4L=ON -DWITH_FFMPEG=ON -DWITH_GSTREAMER=ON )
+  log "videoio ENABLED (V4L2 + FFmpeg + GStreamer) -> cv2.VideoCapture will be available"
+else
+  VIDEOIO_ARGS=( -DWITH_V4L=OFF -DWITH_FFMPEG=OFF -DWITH_GSTREAMER=OFF )
+  log "videoio disabled (lean default; no cv2.VideoCapture). Set WITH_VIDEOIO=1 to include it."
+fi
+
 # ---- 5. configure: HOST C++17 (gcc) + DEVICE C++14 (nvcc 10.2) --------------
 rm -rf "$SRC_DIR/build"; mkdir -p "$SRC_DIR/build"
 log "Configuring (host C++17 / CUDA device C++14 / arch ${CUDA_ARCH})"
@@ -111,6 +138,7 @@ log "Configuring (host C++17 / CUDA device C++14 / arch ${CUDA_ARCH})"
   -DCMAKE_CUDA_STANDARD=14 \
   -DWITH_CUDNN=OFF \
   -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_DOCS=OFF \
+  "${VIDEOIO_ARGS[@]}" \
   "${PY_ARGS[@]}"
 
 # ---- 6. build + install ----------------------------------------------------

@@ -1,0 +1,33 @@
+name: lint
+
+# Keeps the build toolchain healthy. The full OpenCV+CUDA build can't run in
+# public CI — it needs the Nano's own CUDA 10.2 toolkit (NVIDIA L4T, not
+# redistributable) — so CI lints the scripts + Dockerfile instead. Run the real
+# build on a Nano (./build-opencv5-cuda-nano.sh) or on an x86 host (xbuild/).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: bash syntax check
+        run: for f in $(git ls-files '*.sh'); do echo "  $f"; bash -n "$f"; done
+      - name: shellcheck (errors only)
+        run: |
+          sudo apt-get update && sudo apt-get install -y shellcheck
+          shellcheck -S error $(git ls-files '*.sh')
+
+  dockerfile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: xbuild/Dockerfile
+          failure-threshold: error

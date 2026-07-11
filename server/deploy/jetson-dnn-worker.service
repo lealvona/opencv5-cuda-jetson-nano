@@ -1,0 +1,16 @@
+[Unit]
+Description=Jetson TensorRT DNN worker (localhost :8781)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__SRV__
+Environment=PATH=/usr/local/cuda/bin:/usr/bin:/bin
+# --det-engine is optional; if the file is absent the worker just runs classification.
+ExecStart=/usr/bin/python3 __SRV__/dnn_worker.py __ENGINE__ --det-engine __DET_ENGINE__ --port 8781
+Restart=on-failure
+RestartSec=6
+
+[Install]
+WantedBy=multi-user.target

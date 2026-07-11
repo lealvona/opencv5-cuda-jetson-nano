@@ -5,6 +5,21 @@ build/
 *.o
 *.log
 
+# xbuild cross-compile working dirs — staged Nano toolchain (CUDA/Python) + output.
+# Large and machine-specific; NEVER commit. Binaries ship via GitHub Releases.
+xbuild/ctx/
+xbuild/out/
+*.tar
+*.tgz
+
+# Python bytecode cache
+__pycache__/
+*.pyc
+
+# Personal service-fleet dashboard (lists private services/VPN; not part of the
+# public recipe and depends on a host-local root wrapper). Kept local, not shipped.
+server/index_server.py
+
 # Secrets / private — never commit
 .env
 *.env
@@ -24,6 +39,11 @@ parity-report*.html
 *.png
 *.jpg
 *.jpeg
+
+# Server benchmark sessions (local run data — timings only, but keep the repo clean)
+server/sessions/
+server/*.pid
+server/worker.log
 
 # Editor / OS
 .vscode/

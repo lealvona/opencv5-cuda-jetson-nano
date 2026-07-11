@@ -1,10 +1,10 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jetson Nano · Live Vision</title>
+<title>Jetson Nano · Live Vision + Battery</title>
 <style>
 :root{--bg:#0e141a;--panel:#151d25;--panel2:#1b2530;--line:rgba(255,255,255,.10);
  --ink:#e2e9e6;--muted:#8b9a97;--faint:#5f6f6c;--accent:#ff7a33;--cpu:#c9923f;--gpu:#3fb9cd;
- --good:#5cc07e;--bad:#e06a5a;--shadow:0 18px 40px rgba(0,0,0,.5);}
+ --good:#5cc07e;--warn:#e0b24a;--bad:#e06a5a;--shadow:0 18px 40px rgba(0,0,0,.5);}
 @media(prefers-color-scheme:light){:root{--bg:#f3f5f2;--panel:#fff;--panel2:#f6f8f5;
  --line:rgba(20,30,25,.12);--ink:#16201c;--muted:#5a6863;--faint:#889691;--shadow:0 18px 40px rgba(20,30,25,.12);}}
 :root[data-theme=light]{--bg:#f3f5f2;--panel:#fff;--panel2:#f6f8f5;--line:rgba(20,30,25,.12);
@@ -12,22 +12,27 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
  font:400 15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 .mono{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-variant-numeric:tabular-nums}
-.wrap{max-width:1000px;margin:0 auto;padding:24px 20px 60px}
-header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;margin-bottom:20px}
+.wrap{max-width:1040px;margin:0 auto;padding:24px 20px 60px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;margin-bottom:16px}
 h1{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:0}
 h1 span{color:var(--accent)}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{font-family:ui-monospace,Consolas,monospace;font-size:11px;padding:4px 10px;border-radius:999px;
  border:1px solid var(--line);color:var(--muted);display:flex;align-items:center;gap:6px}
 .chip .dot{width:7px;height:7px;border-radius:50%;background:var(--good)}
-.chip.warn .dot{background:var(--bad)}
+.chip.warn .dot{background:var(--warn)}.chip.bad .dot{background:var(--bad)}
+.chip b{color:var(--ink);font-weight:700}
 .stage{background:#000;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);position:relative;aspect-ratio:16/9}
 .stage img{width:100%;height:100%;object-fit:contain;display:block}
 .badge{position:absolute;top:12px;left:12px;font-family:ui-monospace,Consolas,monospace;font-size:12px;
  padding:6px 12px;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;display:flex;gap:10px;align-items:center}
-.badge b{font-weight:700}
 .badge .dev{padding:2px 8px;border-radius:5px;font-size:11px;font-weight:700}
 .dev.cpu{background:var(--cpu);color:#1a1206}.dev.gpu{background:var(--gpu);color:#04191d}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.metric{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.metric .k{font-family:ui-monospace,Consolas,monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+.metric .v{font-family:ui-monospace,Consolas,monospace;font-size:26px;font-weight:700;line-height:1.15;margin-top:2px}
+.metric .u{font-size:12px;color:var(--muted);font-weight:400}
 .controls{display:grid;grid-template-columns:1fr;gap:16px;margin-top:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
 .card h2{font-family:ui-monospace,Consolas,monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
@@ -35,14 +40,15 @@ h1 span{color:var(--accent)}
 .ops{display:flex;flex-wrap:wrap;gap:8px}
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--ink);
  padding:8px 14px;border-radius:9px;transition:.12s}
-button:hover{border-color:var(--accent)}
+button:hover{border-color:var(--accent)}button:disabled{opacity:.4;cursor:not-allowed}
 button.on{background:var(--accent);color:#1a0f06;border-color:var(--accent);font-weight:700}
-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:#1a0f06;border-color:var(--accent);font-weight:700}
+button.danger{border-color:var(--bad);color:var(--bad)}
 .toggle{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
 .toggle button{border:0;border-radius:0;padding:8px 18px}
 .toggle button.on.cpu{background:var(--cpu);color:#1a1206}
 .toggle button.on.gpu{background:var(--gpu);color:#04191d}
-.row{display:flex;flex-wrap:wrap;gap:20px;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
 .bars{display:grid;gap:10px;margin-top:6px}
 .bar{display:grid;grid-template-columns:52px 1fr 78px;align-items:center;gap:10px}
 .bar .lab{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--muted)}
@@ -50,40 +56,74 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .bar .fill{height:100%;border-radius:6px;transition:width .4s ease}
 .bar.cpu .fill{background:var(--cpu)}.bar.gpu .fill{background:var(--gpu)}
 .bar .val{font-family:ui-monospace,Consolas,monospace;font-size:13px;text-align:right}
-.verdict{margin-top:12px;font-size:13px;color:var(--muted)}
-.verdict b{color:var(--ink)}
+.verdict{margin-top:12px;font-size:13px;color:var(--muted)}.verdict b{color:var(--ink)}
 .preds{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
 .preds li{display:grid;grid-template-columns:1fr auto;gap:10px;font-size:14px;align-items:center}
 .preds li:first-child .l{color:var(--gpu);font-weight:700}
 .preds .p{font-family:ui-monospace,Consolas,monospace;color:var(--muted)}
-.hint{font-size:12.5px;color:var(--faint);margin-top:14px;line-height:1.6}
-.hint b{color:var(--muted)}
+.hint{font-size:12.5px;color:var(--faint);margin-top:14px;line-height:1.6}.hint b{color:var(--muted)}
+label.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+label.fld input,label.fld select{font:inherit;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opt{font-family:ui-monospace,Consolas,monospace;font-size:12px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;user-select:none}
+.opt.on{background:var(--accent);color:#1a0f06;border-color:var(--accent);font-weight:700}
+.prog{height:10px;background:var(--panel2);border-radius:6px;overflow:hidden;margin:10px 0}
+.prog .fill{height:100%;background:var(--accent);width:0;transition:width .3s}
+.tel{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.tel .t{font-family:ui-monospace,Consolas,monospace;font-size:11px;padding:4px 9px;border-radius:7px;background:var(--panel2);color:var(--muted)}
+.tel .t b{color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);font-family:ui-monospace,Consolas,monospace}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+thead th{color:var(--faint);font-weight:600;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
+td.v{color:var(--muted);text-align:left;font-family:system-ui;font-size:12px}
+.assess{margin-top:12px;font-size:13px;line-height:1.6}
+.assess .head{font-weight:700;color:var(--ink)}
+.assess ul{margin:8px 0;padding-left:18px;color:var(--muted)}
+.assess .safe{margin-top:8px;padding:9px 12px;border-radius:9px;background:rgba(92,192,126,.12);border:1px solid rgba(92,192,126,.3);color:var(--ink);font-size:12.5px}
+.sess{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.sess li{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;border:1px solid var(--line);border-radius:9px}
+.sess .meta{font-size:12.5px}.sess .meta .id{font-family:ui-monospace,Consolas,monospace;color:var(--muted)}
+.sess .act{display:flex;gap:6px}.sess .act a,.sess .act button{font-size:12px;padding:5px 10px;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:7px;background:var(--panel2)}
 @media(min-width:760px){.controls{grid-template-columns:1fr 1fr}.controls .full{grid-column:1/-1}}
 </style></head>
 <body><div class="wrap">
   <header>
-    <h1>Jetson Nano · <span>Live Vision</span></h1>
+    <h1>Jetson Nano · <span>Live Vision + Battery</span></h1>
     <div class="chips">
       <div class="chip" id="c-cam"><span class="dot"></span>camera</div>
-      <div class="chip" id="c-gpu"><span class="dot"></span>GPU</div>
-      <div class="chip" id="c-mem"><span class="dot"></span><span class="mono" id="mem">— MB</span></div>
+      <div class="chip" id="c-gov"><span class="dot"></span>governor</div>
+      <div class="chip mono" id="c-v"><span class="dot"></span><b id="v-v">—</b> V</div>
+      <div class="chip mono" id="c-p"><span class="dot"></span><b id="v-p">—</b> W</div>
+      <div class="chip mono" id="c-t"><span class="dot"></span><b id="v-t">—</b>°C</div>
+      <div class="chip mono" id="c-mem"><span class="dot"></span><b id="v-mem">—</b> MB</div>
     </div>
   </header>
 
   <div class="stage">
     <img id="view" alt="live processed frame">
-    <div class="badge"><span>op&nbsp;<b id="b-op">grayscale</b></span><span class="dev gpu" id="b-dev">GPU</span><span class="mono"><b id="b-ms">—</b> ms</span></div>
+    <div class="badge"><span>op&nbsp;<b id="b-op">grayscale</b></span><span class="dev gpu" id="b-dev">GPU</span></div>
   </div>
+
+  <div class="metrics">
+    <div class="metric"><div class="k">Latency · now</div><div class="v"><span id="m-ms-now">—</span><span class="u"> ms</span></div></div>
+    <div class="metric"><div class="k">Latency · avg</div><div class="v"><span id="m-ms-avg">—</span><span class="u"> ms</span></div></div>
+    <div class="metric"><div class="k">Compute FPS · now</div><div class="v"><span id="m-fps-now">—</span></div></div>
+    <div class="metric"><div class="k">Compute FPS · avg</div><div class="v"><span id="m-fps-avg">—</span></div></div>
+  </div>
+  <div class="mono" id="stream-note" style="color:var(--faint);font-size:11.5px;margin-top:6px;line-height:1.5">
+    Latency = server-side op time (debounced). Compute FPS = 1000/latency (op capability). Delivered <b id="stream-fps">—</b> — the actual on-screen rate, capped by the ~3&nbsp;Hz preview loop.</div>
 
   <div class="controls">
     <div class="card full">
-      <h2>Pipeline</h2>
+      <h2>Pipeline — live</h2>
       <div class="row">
         <div class="ops" id="ops"></div>
         <div class="toggle" id="dev">
           <button data-dev="cpu" class="cpu">CPU</button>
           <button data-dev="gpu" class="gpu on">GPU</button>
         </div>
+        <span class="mono" id="run-n" style="color:var(--faint);font-size:12px"></span>
       </div>
     </div>
 
@@ -104,64 +144,188 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
       <div class="mono" id="inf-ms" style="color:var(--muted);font-size:12px;margin-top:8px"></div>
     </div>
 
+    <div class="card">
+      <h2>Object detection — labelled boxes</h2>
+      <div class="row" style="gap:8px">
+        <button id="btn-det">Detect once</button>
+        <button id="btn-detlive">Live boxes</button>
+        <span class="mono" id="det-info" style="color:var(--muted);font-size:12px"></span>
+      </div>
+      <ul class="preds" id="dets"><li><span class="l">press Detect</span></li></ul>
+      <p class="hint" id="det-note" style="margin-top:8px">Boxes are drawn on the frame above. <b>Live</b> mode is GPU-clock power-limited (614&nbsp;MHz) + governor-gated + rate-capped, so the sustained detection load can't brown out the board.</p>
+    </div>
+
     <div class="card full">
-      <p class="hint"><b>Safe by construction.</b> Everything is processed at a fixed 640×360, the server is rate-limited and caps concurrent GPU work to one operation at a time (shared with the DNN worker), and a memory governor falls back to CPU-only when RAM runs low. There is no knob in this UI — or setting in the API — that can pile enough work on the board to crash it.</p>
+      <h2>Benchmark battery — every op × CPU/GPU, timed &amp; assessed</h2>
+      <div class="row" style="gap:20px">
+        <label class="fld">Seconds / test
+          <input id="bat-sec" class="mono" type="number" min="5" max="120" value="30" style="width:90px">
+        </label>
+        <div class="fld">Devices
+          <div class="opts" id="bat-devs">
+            <span class="opt on" data-dev="cpu">CPU</span>
+            <span class="opt on" data-dev="gpu">GPU</span>
+          </div>
+        </div>
+        <label class="fld">DNN (ResNet50) <span style="color:var(--warn)">⚠ power-heavy</span>
+          <div class="opts"><span class="opt" id="bat-dnn">include</span></div>
+        </label>
+        <label class="fld" style="flex:1;min-width:160px">Note (optional)
+          <input id="bat-note" type="text" placeholder="e.g. barrel jack, room lit" maxlength="120">
+        </label>
+      </div>
+      <div class="fld" style="margin-top:10px">Operations
+        <div class="opts" id="bat-ops"></div>
+      </div>
+      <p class="hint" style="margin-top:8px">The cv::cuda + CPU battery is proven safe on a bare barrel-jack supply (paced, one op at a time, rail held &gt;4.62&nbsp;V). <b>DNN is opt-in</b>: a ResNet50 pass is a much larger GPU current transient — including it auto-engages <b>GPU power-limiting</b> (clock capped to 614&nbsp;MHz) and isolates each inference, but on a marginal 5&nbsp;V supply the safest path is still a stronger PSU.</p>
+      <div class="row" style="margin-top:12px;justify-content:space-between">
+        <span class="mono" id="bat-est" style="color:var(--muted);font-size:12.5px"></span>
+        <div class="row" style="gap:8px">
+          <button id="bat-start" class="primary">Run full battery</button>
+          <button id="bat-stop" class="danger" disabled>Stop</button>
+        </div>
+      </div>
+
+      <div id="bat-live" style="display:none;margin-top:14px">
+        <div class="mono" id="bat-phase" style="font-size:13px"></div>
+        <div class="prog"><span class="fill" id="bat-fill"></span></div>
+        <div class="metrics">
+          <div class="metric"><div class="k">Seg delay · now</div><div class="v"><span id="bl-ms-now">—</span><span class="u"> ms</span></div></div>
+          <div class="metric"><div class="k">Seg delay · avg</div><div class="v"><span id="bl-ms-avg">—</span><span class="u"> ms</span></div></div>
+          <div class="metric"><div class="k">Seg FPS · now</div><div class="v"><span id="bl-fps-now">—</span></div></div>
+          <div class="metric"><div class="k">Seg FPS · avg</div><div class="v"><span id="bl-fps-avg">—</span></div></div>
+        </div>
+        <div class="tel" id="bat-tel"></div>
+      </div>
+
+      <div id="bat-res" style="display:none;margin-top:16px">
+        <div style="overflow-x:auto"><table id="bat-table"></table></div>
+        <div class="assess" id="bat-assess"></div>
+        <div class="row" style="margin-top:10px;gap:8px">
+          <span class="mono" id="bat-saved" style="color:var(--muted);font-size:12px"></span>
+          <a id="bat-dl-json" class="opt" href="#" style="text-decoration:none">Export JSON</a>
+          <a id="bat-dl-csv" class="opt" href="#" style="text-decoration:none">Export CSV</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card full">
+      <h2>Saved sessions</h2>
+      <ul class="sess" id="sess-list"><li><span class="meta">none yet</span></li></ul>
+    </div>
+
+    <div class="card full">
+      <p class="hint"><b>Safe by construction — and now electrically.</b> A background governor reads the board's onboard INA3221 power monitor (5&nbsp;V input rail voltage + total draw). If the rail sags toward the ~4.5&nbsp;V brownout floor, or power/temperature/free-RAM leave the safe envelope, GPU work is shed <i>before</i> the rail collapses. The battery runs one operation at a time (live ops pause), duty-cycled with cool-downs between tests. Everything is processed at a fixed 640×360; there is no client knob that can pile enough concurrent work on the board to reset it.</p>
     </div>
   </div>
 </div>
 
 <script>
-const $=s=>document.querySelector(s);
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const EWMA=0.25;                          // smoothing factor for debounced "now" readings
+function resetLive(k){ return {key:k||"", n:0, sumMs:0, ewmaMs:null, ewmaDt:null, tPrev:0}; }
 let OP="grayscale", DEV="gpu", busy=false;
+let live=resetLive("");
+let BATTERY_ON=false, batTimer=null;
+let MINS=5, MAXS=120;
+let MODE="process";                        // "process" | "detect_live" | "detect_hold"
 
 function paintDev(){ const b=$("#b-dev"); b.textContent=DEV.toUpperCase(); b.className="dev "+DEV; }
+function fmt(x,d=1){ return (x==null||isNaN(x))?"—":(+x).toFixed(d); }
 
 fetch("/api/ops").then(r=>r.json()).then(d=>{
   const box=$("#ops");
   d.ops.forEach(op=>{ const b=document.createElement("button"); b.textContent=op; b.dataset.op=op;
-    if(op===OP)b.classList.add("on"); b.onclick=()=>{OP=op;[...box.children].forEach(c=>c.classList.toggle("on",c.dataset.op===op));$("#b-op").textContent=op;}; box.appendChild(b); });
+    if(op===OP)b.classList.add("on"); b.onclick=()=>{exitDetect();OP=op;live=resetLive("");
+      [...box.children].forEach(c=>c.classList.toggle("on",c.dataset.op===op));$("#b-op").textContent=op;}; box.appendChild(b); });
+  const bo=$("#bat-ops");
+  d.ops.forEach(op=>{ const s=document.createElement("span"); s.className="opt on"; s.dataset.op=op; s.textContent=op;
+    s.onclick=()=>{ s.classList.toggle("on"); estimate(); }; bo.appendChild(s); });
+  MINS=d.battery.min_sec; MAXS=d.battery.max_sec; estimate();
 });
 $("#dev").querySelectorAll("button").forEach(b=>b.onclick=()=>{
-  DEV=b.dataset.dev; $("#dev").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.dev===DEV)); paintDev();
+  exitDetect(); DEV=b.dataset.dev; live=resetLive("");
+  $("#dev").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.dev===DEV)); paintDev();
 });
 
-// live processed loop — modest rate, well under the server's cap
+// ── shared: update metric strip (debounced now, harmonic avg, real stream rate)
+function updateMetrics(ms, key){
+  if(live.key!==key) live=resetLive(key);
+  // actual delivered stream rate = wall-clock between frames (smoothed)
+  const tnow=performance.now();
+  if(live.tPrev){ const dt=tnow-live.tPrev; live.ewmaDt = live.ewmaDt==null?dt:(EWMA*dt+(1-EWMA)*live.ewmaDt); }
+  live.tPrev=tnow;
+  if(live.ewmaDt) $("#stream-fps").textContent=fmt(1000/live.ewmaDt,1)+" fps";
+  if(ms>0){
+    live.n++; live.sumMs+=ms;
+    live.ewmaMs = live.ewmaMs==null?ms:(EWMA*ms+(1-EWMA)*live.ewmaMs);   // debounced "now"
+    const avgMs=live.sumMs/live.n;
+    $("#m-ms-now").textContent=fmt(live.ewmaMs,1);  $("#m-ms-avg").textContent=fmt(avgMs,1);
+    // FPS avg is harmonic (1000/avg_ms = throughput), NOT the mean of instantaneous fps
+    $("#m-fps-now").textContent=fmt(1000/live.ewmaMs,1); $("#m-fps-avg").textContent=fmt(1000/avgMs,1);
+    $("#run-n").textContent="n="+live.n;
+  }
+}
+async function showBlob(r){
+  const blob=await r.blob(); const u=URL.createObjectURL(blob); const img=$("#view");
+  const old=img.src; img.src=u; if(old.startsWith("blob:"))URL.revokeObjectURL(old);
+}
+function showDetList(r){
+  let list=[]; try{ list=JSON.parse(r.headers.get("X-Det-List")||"[]"); }catch(e){}
+  $("#det-info").textContent=(r.headers.get("X-Det-N")||"0")+" objects · "+fmt(+r.headers.get("X-Elapsed-Ms"),1)+" ms";
+  $("#dets").innerHTML = list.length ? list.map(d=>"<li><span class='l'>"+d.l+"</span><span class='p'>"+Math.round(d.s*100)+"%</span></li>").join("")
+                                     : "<li><span class='l'>nothing detected</span></li>";
+}
+
+// ── live loop: processing OR detection overlay (pauses while a battery runs) ─
 async function tick(){
-  if(!busy){ busy=true;
+  if(!busy && !BATTERY_ON && MODE!=="detect_hold"){ busy=true;
     try{
-      const r=await fetch("/api/process?op="+OP+"&device="+DEV,{cache:"no-store"});
-      if(r.ok){ const ms=r.headers.get("X-Elapsed-Ms"); $("#b-ms").textContent=(+ms).toFixed(1);
-        const blob=await r.blob(); const u=URL.createObjectURL(blob); const img=$("#view");
-        const old=img.src; img.src=u; if(old.startsWith("blob:"))URL.revokeObjectURL(old); }
+      if(MODE==="detect_live"){
+        const r=await fetch("/api/detect",{cache:"no-store"});
+        if(r.ok){ const ms=+r.headers.get("X-Elapsed-Ms");
+          $("#b-op").textContent="detect"; updateMetrics(ms,"detect"); showDetList(r); await showBlob(r); }
+      } else {
+        const r=await fetch("/api/process?op="+OP+"&device="+DEV,{cache:"no-store"});
+        if(r.ok){ updateMetrics(+r.headers.get("X-Elapsed-Ms"), OP+"/"+DEV); await showBlob(r); }
+      }
     }catch(e){} busy=false;
   }
-  setTimeout(tick, 320);   // ~3 fps request rate
+  setTimeout(tick, MODE==="detect_live"?600:340);
 }
 tick();
 
+// ── header telemetry ───────────────────────────────────────────────────────
+function setChip(id,state){ const c=$(id); c.classList.remove("warn","bad"); if(state)c.classList.add(state); }
 async function poll(){
   try{ const s=await(await fetch("/api/stats")).json();
-    $("#mem").textContent=s.mem_mb+" MB";
-    $("#c-mem").classList.toggle("warn", s.mem_mb<400);
-    $("#c-gpu").classList.toggle("warn", !s.gpu_ok);
-    $("#c-cam").classList.toggle("warn", !s.have_camera);
+    $("#v-mem").textContent=s.mem_mb; setChip("#c-mem", s.mem_mb<400?"warn":null);
+    $("#v-v").textContent=s.v_in_v!=null?fmt(s.v_in_v,2):"—";
+    setChip("#c-v", s.v_in_v==null?null:(s.v_in_v<4.55?"bad":s.v_in_v<4.62?"warn":null));
+    $("#v-p").textContent=s.p_in_w!=null?fmt(s.p_in_w,1):"—";
+    const t=Math.max(s.cpu_c||0,s.gpu_c||0); $("#v-t").textContent=t?fmt(t,0):"—";
+    setChip("#c-t", t>=80?"bad":t>=70?"warn":null);
+    setChip("#c-gov", s.shed>=2?"bad":s.shed>=1?"warn":null);
+    if($("#c-gov").childNodes[1]) $("#c-gov").childNodes[1].textContent = s.shed>=2?"governor: SHED":s.shed>=1?"governor: throttle":"governor";
+    setChip("#c-cam", s.have_camera?null:"bad");
+    if(s.battery_running && !BATTERY_ON) enterBattery();
   }catch(e){}
-  setTimeout(poll, 2000);
+  setTimeout(poll, 1500);
 }
 poll();
 
+// ── compare / classify ─────────────────────────────────────────────────────
 $("#btn-cmp").onclick=async()=>{
   $("#verdict").textContent="Running…";
   try{ const d=await(await fetch("/api/compare?op="+OP)).json();
     const mx=Math.max(d.cpu_ms||0,d.gpu_ms||0)||1;
-    $("#f-cpu").style.width=(100*(d.cpu_ms||0)/mx)+"%"; $("#v-cpu").textContent=(d.cpu_ms||0).toFixed(1)+" ms";
-    $("#f-gpu").style.width=(100*(d.gpu_ms||0)/mx)+"%"; $("#v-gpu").textContent=d.gpu_ms?d.gpu_ms.toFixed(1)+" ms":"—";
+    $("#f-cpu").style.width=(100*(d.cpu_ms||0)/mx)+"%"; $("#v-cpu").textContent=fmt(d.cpu_ms,1)+" ms";
+    $("#f-gpu").style.width=(100*(d.gpu_ms||0)/mx)+"%"; $("#v-gpu").textContent=d.gpu_ms?fmt(d.gpu_ms,1)+" ms":"—";
     if(d.speedup) $("#verdict").innerHTML= d.speedup>=1
-      ? "GPU is <b>"+d.speedup.toFixed(2)+"×</b> faster for <b>"+d.op+"</b>."
-      : "CPU wins here (<b>"+(1/d.speedup).toFixed(2)+"×</b>) — the Nano's small GPU doesn't beat 4 cores on a single 640×360 <b>"+d.op+"</b>. The GPU's real win is DNN inference. →";
-  }catch(e){ $("#verdict").textContent="busy — try again"; }
+      ? "GPU is <b>"+fmt(d.speedup,2)+"×</b> faster for <b>"+d.op+"</b>."
+      : "CPU wins here (<b>"+fmt(1/d.speedup,2)+"×</b>) — the Nano's small GPU doesn't beat 4 cores on a single 640×360 <b>"+d.op+"</b>. The GPU's real win is DNN inference. →";
+  }catch(e){ $("#verdict").textContent="busy / paused — try again"; }
 };
-
 $("#btn-inf").onclick=async()=>{
   $("#preds").innerHTML="<li><span class='l'>inferring…</span></li>";
   try{ const d=await(await fetch("/api/infer")).json();
@@ -170,6 +334,136 @@ $("#btn-inf").onclick=async()=>{
     else $("#preds").innerHTML="<li><span class='l'>"+(d.error||"no result")+"</span></li>";
   }catch(e){ $("#preds").innerHTML="<li><span class='l'>DNN worker unavailable</span></li>"; }
 };
+
+// ── object detection ─────────────────────────────────────────────────────────
+function setDetLive(on){ $("#btn-detlive").classList.toggle("on",on); $("#btn-detlive").textContent=on?"Live boxes ●":"Live boxes"; }
+async function exitDetect(){
+  if(MODE==="detect_live"){ try{ await fetch("/api/detect/live?on=0",{method:"POST"}); }catch(e){} }
+  MODE="process"; setDetLive(false); $("#b-op").textContent=OP;
+}
+$("#btn-det").onclick=async()=>{
+  await exitDetect(); MODE="detect_hold"; $("#dets").innerHTML="<li><span class='l'>detecting…</span></li>";
+  try{ const r=await fetch("/api/detect",{cache:"no-store"});
+    if(r.ok){ $("#b-op").textContent="detect"; updateMetrics(+r.headers.get("X-Elapsed-Ms"),"detect"); showDetList(r); await showBlob(r); }
+    else { const e=await r.json().catch(()=>({})); $("#dets").innerHTML="<li><span class='l'>"+(e.detail||("http "+r.status))+"</span></li>"; }
+  }catch(e){ $("#dets").innerHTML="<li><span class='l'>detector unavailable</span></li>"; }
+};
+$("#btn-detlive").onclick=async()=>{
+  if(MODE==="detect_live"){ await exitDetect(); return; }
+  try{ const r=await fetch("/api/detect/live?on=1",{method:"POST"}); if(!r.ok){ alert("cannot start live detect"); return; } }catch(e){ return; }
+  MODE="detect_live"; setDetLive(true);
+};
+
+// ── battery controls ────────────────────────────────────────────────────────
+$("#bat-devs").querySelectorAll(".opt").forEach(o=>o.onclick=()=>{o.classList.toggle("on");estimate();});
+$("#bat-dnn").onclick=function(){this.classList.toggle("on");estimate();};
+$("#bat-sec").oninput=estimate;
+function selOps(){ return $$("#bat-ops .opt.on").map(o=>o.dataset.op); }
+function selDevs(){ return $$("#bat-devs .opt.on").map(o=>o.dataset.dev); }
+function incDnn(){ return $("#bat-dnn").classList.contains("on"); }
+function estimate(){
+  const sec=Math.max(MINS,Math.min(MAXS,+$("#bat-sec").value||30));
+  const segs=selOps().length*selDevs().length + (incDnn()?1:0);
+  const total=segs*(sec+3);
+  $("#bat-est").textContent=segs+" tests × "+sec+"s (+3s cooldown) ≈ "+Math.floor(total/60)+"m "+(total%60)+"s total";
+}
+$("#bat-start").onclick=async()=>{
+  const ops=selOps(), devs=selDevs();
+  if(!ops.length||!devs.length){ alert("pick at least one op and one device"); return; }
+  const q="seconds="+(+$("#bat-sec").value||30)+"&ops="+ops.join(",")+"&devices="+devs.join(",")
+    +"&dnn="+(incDnn()?1:0)+"&note="+encodeURIComponent($("#bat-note").value||"");
+  try{ const r=await fetch("/api/battery/start?"+q,{method:"POST"});
+    if(!r.ok){ const e=await r.json().catch(()=>({})); alert("cannot start: "+(e.detail||r.status)); return; }
+    enterBattery();
+  }catch(e){ alert("start failed"); }
+};
+$("#bat-stop").onclick=()=>fetch("/api/battery/stop",{method:"POST"});
+
+function enterBattery(){
+  exitDetect(); BATTERY_ON=true;
+  $("#bat-live").style.display="block"; $("#bat-res").style.display="none";
+  $("#bat-start").disabled=true; $("#bat-stop").disabled=false;
+  batPoll(); if(!batTimer) batTimer=setInterval(batPoll,600);
+}
+async function batPoll(){
+  try{
+    const b=await(await fetch("/api/battery/status")).json();
+    const pct=b.seg_n?Math.min(100,100*(b.seg_i+(b.seg_elapsed/(b.seconds||1)))/b.seg_n):0;
+    $("#bat-fill").style.width=pct+"%";
+    $("#bat-phase").innerHTML="test <b>"+(b.seg_i+1)+"/"+b.seg_n+"</b> · <b>"+(b.op||"—")+"</b> ["+(b.device||"")+"] · "
+      +b.phase+" · seg "+fmt(b.seg_elapsed,0)+"/"+b.seconds+"s · eta ~"+b.eta_s+"s";
+    const L=b.live||{};
+    $("#bl-ms-now").textContent=fmt(L.imm_ms,1); $("#bl-ms-avg").textContent=fmt(L.avg_ms,1);
+    $("#bl-fps-now").textContent=fmt(L.imm_fps,1); $("#bl-fps-avg").textContent=fmt(L.avg_fps,1);
+    const P=b.power||{};
+    $("#bat-tel").innerHTML=[
+      ["V in", (P.v_in_v!=null?fmt(P.v_in_v,2):"—")+" V"],
+      ["min V", (P.min_v_v!=null?fmt(P.min_v_v,2):"—")+" V"],
+      ["draw", fmt(P.p_in_w,1)+" W"],
+      ["peak", fmt(P.max_w,1)+" W"],
+      ["temp", fmt(Math.max(P.cpu_c||0,P.gpu_c||0),0)+"°C"],
+      ["energy", fmt(P.energy_j,0)+" J"],
+      ["gpu clk", fmt(P.gpu_mhz,0)+" MHz"+(P.power_limit?" ⏬":"")],
+      ["governor", P.shed>=2?"SHED":P.shed>=1?"throttle":"ok"],
+    ].map(([k,v])=>"<span class='t'>"+k+" <b>"+v+"</b></span>").join("");
+    if(!b.running){
+      if(batTimer){ clearInterval(batTimer); batTimer=null; }
+      BATTERY_ON=false;
+      $("#bat-start").disabled=false; $("#bat-stop").disabled=true; $("#bat-live").style.display="none";
+      if(b.session_id) loadSession(b.session_id);
+      loadSessions();
+    }
+  }catch(e){}
+}
+
+// ── render a session (results table + assessment) ──────────────────────────
+async function loadSession(id){
+  try{ const s=await(await fetch("/api/sessions/"+id)).json(); renderSession(s); }catch(e){}
+}
+function renderSession(s){
+  $("#bat-res").style.display="block";
+  const cols=["op","device","n","median ms","p95 ms","fps","skew","cv%","assessment"];
+  let h="<thead><tr>"+cols.map(c=>"<th>"+c+"</th>").join("")+"</tr></thead><tbody>";
+  s.segments.forEach(seg=>{ const t=seg.stats;
+    h+="<tr><td>"+seg.op+"</td><td>"+seg.device+"</td><td>"+t.n+"</td><td>"+fmt(t.median_ms,2)
+      +"</td><td>"+fmt(t.p95_ms,2)+"</td><td>"+fmt(t.throughput_fps,1)
+      +"</td><td>"+fmt(t.skew,2)+"</td><td>"+fmt(t.cv*100,0)+"</td><td class='v'>"+t.verdict+"</td></tr>";
+  });
+  h+="</tbody>"; $("#bat-table").innerHTML=h;
+  const a=s.assessment||{};
+  $("#bat-assess").innerHTML="<div class='head'>"+(a.headline||"")+"</div>"
+    +"<ul>"+(a.comparisons||[]).map(c=>"<li>"+c+"</li>").join("")+"</ul>"
+    +(a.safety?"<div class='safe'>🛡 "+a.safety+"</div>":"")
+    +(s.aborted?"<div class='safe' style='background:rgba(224,106,90,.12);border-color:rgba(224,106,90,.35)'>⚠ aborted: "+(s.aborted_reason||"")+"</div>":"");
+  $("#bat-saved").textContent="session "+s.id+(s.power_limit?" · GPU "+s.gpu_clock_mhz+"MHz (power-limited)":"")+(s.note?" · "+s.note:"");
+  $("#bat-dl-json").href="/api/sessions/"+s.id+"/export.json";
+  $("#bat-dl-csv").href="/api/sessions/"+s.id+"/export.csv";
+}
+
+// ── session list ────────────────────────────────────────────────────────────
+async function loadSessions(){
+  try{ const d=await(await fetch("/api/sessions")).json();
+    const ul=$("#sess-list");
+    if(!d.sessions.length){ ul.innerHTML="<li><span class='meta'>none yet</span></li>"; return; }
+    ul.innerHTML=d.sessions.map(s=>
+      "<li><span class='meta'><span class='id'>"+s.id+"</span> · "+(s.created||"")+" · "
+      +s.n_segments+" tests · "+s.seconds_per_test+"s"+(s.note?" · "+s.note:"")+(s.aborted?" · ⚠aborted":"")
+      +"</span><span class='act'>"
+      +"<button onclick=\"loadSession('"+s.id+"')\">View</button>"
+      +"<a href='/api/sessions/"+s.id+"/export.json'>JSON</a>"
+      +"<a href='/api/sessions/"+s.id+"/export.csv'>CSV</a>"
+      +"<button onclick=\"delSession('"+s.id+"')\">✕</button>"
+      +"</span></li>").join("");
+  }catch(e){}
+}
+async function delSession(id){ if(!confirm("delete session "+id+"?"))return;
+  await fetch("/api/sessions/"+id,{method:"DELETE"}); loadSessions(); }
+
+fetch("/api/detect/health").then(r=>r.json()).then(d=>{
+  if(!d.available){ $("#btn-det").disabled=true; $("#btn-detlive").disabled=true; $("#det-info").textContent="detector engine not loaded"; }
+  else { $("#det-info").textContent="model: "+(d.engine||"ready"); }
+}).catch(()=>{});
+loadSessions();
 paintDev();
 </script>
 </body></html>

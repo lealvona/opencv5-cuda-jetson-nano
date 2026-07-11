@@ -58,7 +58,50 @@ Bind `cv2` into a specific interpreter (e.g. a virtualenv):
 PYTHON_BIN=/path/to/venv/bin/python ./build-opencv5-cuda-nano.sh
 ```
 
-Everything is env-overridable — `OPENCV_BRANCH`, `CUDA_ARCH`, `JOBS`, `SRC_DIR`, `BUILD_LIST`, `BUILD_PYTHON`. See the top of the script.
+Everything is env-overridable — `OPENCV_BRANCH`, `CUDA_ARCH`, `JOBS`, `SRC_DIR`, `BUILD_LIST`, `BUILD_PYTHON`, `WITH_VIDEOIO`. See the top of the script.
+
+### Optional: `videoio` (`cv2.VideoCapture`)
+
+The lean default build **omits `videoio`**, so `cv2.VideoCapture` / `cv2.VideoWriter`
+are not present — feed frames in yourself (e.g. over HTTP, or via `pyrealsense2`,
+`ffmpeg`, GStreamer). To build a variant that *does* include it — V4L2 cameras,
+USB/HDMI capture, video files, FFmpeg, and GStreamer (including the Jetson
+NVENC/NVDEC elements) — just flip one flag:
+
+```bash
+WITH_VIDEOIO=1 ./build-opencv5-cuda-nano.sh
+```
+
+It's a secondary opt-in and changes nothing else about the build (same CUDA
+modules, same host-C++17/device-C++14 split). Off by default keeps the build
+lean and fast; on when you actually need to open a camera or a file from `cv2`.
+
+## Prebuilt binaries (skip the 1–2 h build)
+
+Don't want to compile on the Nano? Grab the prebuilt aarch64 / CUDA-10.2 binaries
+from the [**Releases**](https://github.com/lealvona/opencv5-cuda-jetson-nano/releases)
+page and install them in seconds:
+
+```bash
+# on the Nano, in the folder holding the downloaded release assets:
+sha256sum -c SHA256SUMS.txt
+sudo ./install-prebuilt.sh              # C++ libraries -> /usr/local  (any language)
+PY=python3.9 ./install-prebuilt.sh      # + the cv2 module for that Python
+```
+
+The release ships two tarballs — the **C++ libraries** (usable from any language,
+any Python version) and the **`cv2` module for CPython 3.9**, built **with**
+`videoio` so `cv2.VideoCapture` works. Both are verified free of build-machine
+paths; the cv2 module resolves its own location, so it installs anywhere. Targets
+JetPack 4.x (CUDA 10.2 / cuDNN 8) on the 4 GB Nano.
+
+## Cross-build on a PC (no Nano build at all)
+
+You can also build these binaries on any **x86_64** machine with Docker, under
+**qemu-aarch64** emulation — at full `-j$(nproc)` with real RAM and **zero load on
+the Nano** (no `-j2` cap, no brownout risk). The builder is made an exact match to
+the device by copying the Nano's own CUDA toolkit + Python into the image. See
+[`xbuild/`](xbuild/) — this is how the release binaries above are produced.
 
 ## Verify
 
@@ -82,6 +125,22 @@ print(small.size())
 **You get:** the `cv::cuda` GPU image-processing modules (`cudaarithm`, `cudaimgproc`, `cudafilters`, `cudawarping`) — GPU-accelerated resize, color conversion, remap/undistort, filtering — plus OpenCV 5's rewritten CPU stack (new graph DNN engine, FP16/BF16 and N-D types, ARM NEON optimizations).
 
 **Honest limit:** OpenCV 5's **new DNN engine has no native GPU backend yet**, and its GPU path (the ONNX-Runtime execution provider) needs **CUDA 11+**, which the Nano can't have. So on the Nano this is a **GPU image-processing + modern-CPU** upgrade, not GPU neural-net inference. For GPU DNN on the Nano, use **TensorRT** — see the [`gpu-dnn/`](gpu-dnn/) companion (a reusable TensorRT inference wrapper; benchmarked at ~27 fps on ResNet50 FP16). The full OpenCV-5-with-GPU-DNN experience needs an Orin-class board (CUDA 12).
+
+## Live server + benchmark battery
+
+[`server/`](server/) is a LAN‑facing web app over the whole stack: run any op on
+the **CPU or the Maxwell GPU** live (immediate **and** running‑average latency and
+FPS), run a **benchmark battery** across every op × device with a real statistical
+assessment (median, skew, percentiles, per‑dataset verdicts), save/export
+**sessions** (JSON/CSV), and do **TensorRT DNN** inference — all from a browser.
+
+Its headline feature is that **it can't topple the board**. A Nano brown‑out‑resets
+when its 5 V rail sags below ~4.5 V under a concurrent CPU+GPU current spike, so the
+server closes the loop on the *real* signal: a governor reads the onboard **INA3221**
+(rail voltage + total draw) and sheds GPU work before the rail collapses, while the
+battery serializes and duty‑cycles the load. Over a full CPU+GPU battery the rail
+held **above 4.8 V** at ~6 W peak. Install it durably with the systemd units in
+[`server/deploy/`](server/deploy/).
 
 ## Credits
 
